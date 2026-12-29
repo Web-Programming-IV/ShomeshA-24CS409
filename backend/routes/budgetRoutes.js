@@ -48,6 +48,17 @@ router.post("/", async (req, res) => {
 
     const savedBudget = await newBudget.save();
 
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("travel:notification", {
+        id: `budget-${savedBudget._id}`,
+        type: "budget",
+        title: "New Budget Plan Added",
+        message: `Budget plan for ${savedBudget.destination} (₹${Number(savedBudget.totalBudget || 0).toLocaleString("en-IN")}) is now available.`,
+        timestamp: new Date().toISOString()
+      });
+    }
+
     res.status(201).json({
       success: true,
       message: "Budget suggestion added successfully",

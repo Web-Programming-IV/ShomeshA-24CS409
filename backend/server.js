@@ -1,6 +1,7 @@
-
+const http = require("http");
 const express = require("express");
 const cors = require("cors");
+const { Server } = require("socket.io");
 require("dotenv").config();
 
 // Database connection
@@ -13,6 +14,38 @@ const userRoutes = require("./routes/userRoutes");
 const videoRoutes = require("./routes/videoRoutes");
 
 const app = express();
+const server = http.createServer(app);
+
+// Socket.IO real-time server (EXP 7)
+const io = new Server(server, {
+  cors: {
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST", "DELETE"]
+  }
+});
+
+app.set("io", io);
+
+io.on("connection", (socket) => {
+  socket.emit("travel:notification", {
+    id: `welcome-${Date.now()}`,
+    type: "system",
+    title: "Connected to TravelMate Live",
+    message: "Real-time destination and travel updates are active.",
+    timestamp: new Date().toISOString()
+  });
+
+  socket.on("travel:announce", (payload) => {
+    if (!payload || !payload.message) return;
+    io.emit("travel:notification", {
+      id: `announce-${Date.now()}`,
+      type: payload.type || "info",
+      title: payload.title || "Live Travel Update",
+      message: String(payload.message).slice(0, 240),
+      timestamp: new Date().toISOString()
+    });
+  });
+});
 
 // Middleware
 app.use(cors({
@@ -48,7 +81,7 @@ const startServer = async () => {
 
   const PORT = process.env.PORT || 5000;
 
-  app.listen(PORT, () => {
+  server.listen(PORT, () => {
     console.log(`TravelMate Server running on port ${PORT}`);
   });
 };

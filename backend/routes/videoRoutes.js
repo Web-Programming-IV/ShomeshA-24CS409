@@ -16,6 +16,16 @@ router.post("/", async (req, res) => {
   try {
     const { title, destination, url, thumbnail } = req.body;
     const video = await Video.create({ title, destination, url, thumbnail });
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("travel:notification", {
+        id: `video-${video._id}`,
+        type: "video",
+        title: "New Travel Video Shared",
+        message: `"${video.title}" from ${video.destination} was published.`,
+        timestamp: new Date().toISOString()
+      });
+    }
     res.status(201).json({ success: true, data: video });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

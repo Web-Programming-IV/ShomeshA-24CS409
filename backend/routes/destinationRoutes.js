@@ -1,8 +1,14 @@
-
 const express = require("express");
 const router = express.Router();
 
 const Destination = require("../models/Destination");
+
+const emitTravelEvent = (req, eventName, payload) => {
+  const io = req.app.get("io");
+  if (io) {
+    io.emit(eventName, payload);
+  }
+};
 
 // 1. Get all destinations
 router.get("/", async (req, res) => {
@@ -49,7 +55,7 @@ router.get("/search", async (req, res) => {
   }
 });
 
-// 3. Add a new destination
+// 3. Add a new destination (with Socket.IO real-time notification)
 router.post("/", async (req, res) => {
   try {
     const {
@@ -72,6 +78,18 @@ router.post("/", async (req, res) => {
 
     const savedDestination = await newDestination.save();
 
+    emitTravelEvent(req, "destination:updated", {
+      action: "created",
+      destination: savedDestination
+    });
+    emitTravelEvent(req, "travel:notification", {
+      id: `dest-add-${savedDestination._id}`,
+      type: "destination",
+      title: "New Destination Added",
+      message: `${savedDestination.name} (${savedDestination.location}) is now live.`,
+      timestamp: new Date().toISOString()
+    });
+
     res.status(201).json({
       success: true,
       message: "Destination added successfully",
@@ -85,7 +103,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-// 4. Delete destination by ID
+// 4. Delete destination by ID (with Socket.IO real-time notification)
 router.delete("/:id", async (req, res) => {
   try {
     const deletedDestination = await Destination.findByIdAndDelete(
@@ -98,6 +116,18 @@ router.delete("/:id", async (req, res) => {
         message: "Destination not found"
       });
     }
+
+    emitTravelEvent(req, "destination:updated", {
+      action: "deleted",
+      destinationId: req.params.id
+    });
+    emitTravelEvent(req, "travel:notification", {
+      id: `dest-del-${req.params.id}-${Date.now()}`,
+      type: "warning",
+      title: "Destination Removed",
+      message: `${deletedDestination.name} was removed from TravelMate.`,
+      timestamp: new Date().toISOString()
+    });
 
     res.status(200).json({
       success: true,
